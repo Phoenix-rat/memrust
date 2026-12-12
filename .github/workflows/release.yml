@@ -5,12 +5,13 @@ name: release
 on:
   push:
     branches: [main]
-    # Yalnız belge değişen gönderimler yeni sürüm çıkarmaz.
+    # Yalnız belge ya da iş akışı değişen gönderimler yeni sürüm çıkarmaz. İş akışı değiştiren
+    # bir commit'e GITHUB_TOKEN etiket de oluşturamaz (HTTP 403); o değişiklikleri ayrı commit'le gönder.
     paths-ignore:
       - "**.md"
       - "docs/**"
       - "LICENSE"
-      - ".github/workflows/ci.yml"
+      - ".github/**"
   workflow_dispatch:
 
 permissions:
