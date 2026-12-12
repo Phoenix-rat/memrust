@@ -307,6 +307,8 @@ fn push_settings(app: &AppWindow, config: &Config) {
         Language::En => 0,
         Language::Tr => 1,
     });
+    bridge
+        .set_excluded_processes(model(config.excluded_processes.iter().map(|s| s.as_str().into()).collect::<Vec<_>>()));
 
     let (summary, detail) = auto_summary(config, sys::is_elevated());
     bridge.set_auto_summary(summary.into());
@@ -528,6 +530,33 @@ fn wire(app: &AppWindow, state: &Shared) {
 
     bridge.on_open_data_folder(|| {
         let _ = std::process::Command::new("explorer.exe").arg(config::data_dir()).spawn();
+    });
+
+    bridge.on_add_excluded_process({
+        let weak = app.as_weak();
+        let state = state.clone();
+        move |name| {
+            let Some(app) = weak.upgrade() else { return };
+            let name_lower = name.to_lowercase();
+            update(&app, &state, |c| {
+                if !c.excluded_processes.iter().any(|p| p.to_lowercase() == name_lower) {
+                    c.excluded_processes.push(name.to_string());
+                }
+            });
+        }
+    });
+
+    bridge.on_remove_excluded_process({
+        let weak = app.as_weak();
+        let state = state.clone();
+        move |index| {
+            let Some(app) = weak.upgrade() else { return };
+            update(&app, &state, |c| {
+                if (index as usize) < c.excluded_processes.len() {
+                    c.excluded_processes.remove(index as usize);
+                }
+            });
+        }
     });
 }
 
