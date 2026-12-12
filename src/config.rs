@@ -42,6 +42,8 @@ pub struct Config {
     pub auto: Auto,
     pub hotkey: Hotkey,
     pub tray: Tray,
+    /// Temizlik yaparken hariç tutulacak `.exe` isimleri, küçük harf duyarsız.
+    pub excluded_processes: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -97,6 +99,7 @@ impl Default for Config {
             auto: Auto::default(),
             hotkey: Hotkey::default(),
             tray: Tray::default(),
+            excluded_processes: Vec::new(),
         }
     }
 }
@@ -188,6 +191,12 @@ impl Config {
     }
 
     /// Otomatik temizlik: standart bölgeler; izin yoksa takılma yaratanlar çıkarılır.
+    /// Bir sürecin adının hariç tutulup tutulmadığını kontrol eder (büyük/küçük harf duyarsız).
+    pub fn is_process_excluded(&self, process_name: &str) -> bool {
+        let name_lower = process_name.to_lowercase();
+        self.excluded_processes.iter().any(|p| p.to_lowercase() == name_lower)
+    }
+
     pub fn auto_mask(&self) -> Mask {
         let mask = self.standard_mask();
         if self.auto.include_disruptive { mask } else { mask.without(Mask::DISRUPTIVE) }

@@ -1,4 +1,4 @@
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, LineEdit } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Bridge } from "bridge.slint";
 import { Island, SectionTitle, SettingRow, Switch, Slider, Stepper, HotkeyRecorder, LinkButton, Segmented } from "widgets.slint";
@@ -150,6 +150,66 @@ export component SettingsPage inherits ScrollView {
                     checked: Bridge.include-disruptive;
                     enabled: Bridge.auto-enabled;
                     toggled(on) => { Bridge.set-flag("disruptive", on); }
+                }
+            }
+        }
+
+        Island {
+            SectionTitle { text: @tr("Process exclusion list"); }
+
+            SettingRow {
+                title: @tr("Excluded processes");
+                hint: @tr("Processes here will be skipped during working set cleanup");
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    LineEdit {
+                        width: 120px;
+                        placeholder-text: @tr("e.g. chrome.exe");
+                        accepted(text) => {
+                            if (text != "") {
+                                Bridge.add-excluded-process(text);
+                                self.text = "";
+                            }
+                        }
+                    }
+
+                    Switch {
+                        checked: false; // unused, just for alignment
+                        enabled: false;
+                    }
+                }
+            }
+
+            for process[index] in Bridge.excluded-processes: SettingRow {
+                title: process;
+                hint: @tr("Click to remove");
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    Text {
+                        text: process;
+                        color: Theme.text;
+                        font-size: 12px;
+                        horizontal-stretch: 1;
+                    }
+
+                    TouchArea {
+                        width: 24px;
+                        height: 24px;
+                        clicked => {
+                            Bridge.remove-excluded-process(index);
+                        }
+                        Text {
+                            text: "✕";
+                            color: Theme.warn;
+                            font-size: 14px;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
                 }
             }
         }

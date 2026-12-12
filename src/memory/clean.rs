@@ -2,19 +2,19 @@
 
 use std::time::Instant;
 
-use windows_sys::Win32::Foundation::{
-    CloseHandle, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, WAIT_ABANDONED, WAIT_OBJECT_0,
-};
+use windows_sys::Win32::Foundation::{CloseHandle, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, WAIT_ABANDONED, WAIT_OBJECT_0};
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, FindFirstVolumeW, FindNextVolumeW, FindVolumeClose,
     FlushFileBuffers, GetDriveTypeW, OPEN_EXISTING,
 };
-use windows_sys::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
+use windows_sys::Win32::System::Threading::{CreateMutexW, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, ReleaseMutex, WaitForSingleObject};
+use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
 
 use super::ntapi::{self, MemoryCombineInformationEx, SystemFileCacheInformation};
 use super::{Mask, Region, Snapshot};
 use crate::i18n::t;
 use crate::sys;
+use crate::config::Config;
 
 const DRIVE_FIXED: u32 = 3;
 const STATUS_PRIVILEGE_NOT_HELD: i32 = 0xC000_0061_u32 as i32;
@@ -158,6 +158,7 @@ pub fn clean(mask: Mask, source: Source) -> Result<Report, CleanError> {
     let _lock = CleanLock::acquire().ok_or(CleanError::Busy)?;
     prepare();
 
+    let config = Config::load();
     let started = Instant::now();
     let before = Snapshot::full();
 
@@ -167,13 +168,13 @@ pub fn clean(mask: Mask, source: Source) -> Result<Report, CleanError> {
     let regions: Vec<Region> = mask.regions().filter(|r| r.supported()).collect();
     let mut steps = std::thread::scope(|scope| {
         let io = scope
-            .spawn(|| regions.iter().filter(|r| r.io_bound()).map(|&region| timed(region, || 0)).collect::<Vec<_>>());
+            .spawn(|| regions.iter().filter(|r| r.io_bound()).map(|&region| timed(region, &config, || 0)).collect::<Vec<_>>());
         let mut available = before.available;
         let mut steps: Vec<Step> = regions
             .iter()
             .filter(|r| !r.io_bound())
             .map(|&region| {
-                timed(region, || {
+                timed(region, &config, || {
                     let now = Snapshot::quick().available;
                     let gained = now as i64 - available as i64;
                     available = now;
@@ -198,16 +199,16 @@ pub fn clean(mask: Mask, source: Source) -> Result<Report, CleanError> {
 }
 
 /// Adımı çalıştırır ve süresini ölçer; `gained` adım bittikten sonra hesaplanır.
-fn timed(region: Region, gained: impl FnOnce() -> i64) -> Step {
+fn timed(region: Region, config: &Config, gained: impl FnOnce() -> i64) -> Step {
     let t = Instant::now();
-    let error = run(region).err();
+    let error = run(region, config).err();
     let millis = t.elapsed().as_millis() as u32;
     Step { region, error, gained: gained(), millis }
 }
 
-fn run(region: Region) -> Result<(), String> {
+fn run(region: Region, config: &Config) -> Result<(), String> {
     let status = match region {
-        Region::WorkingSets => list_command(ntapi::MEMORY_EMPTY_WORKING_SETS),
+        Region::WorkingSets => empty_working_sets_excluding(config),
         Region::ModifiedList => list_command(ntapi::MEMORY_FLUSH_MODIFIED_LIST),
         Region::StandbyList => list_command(ntapi::MEMORY_PURGE_STANDBY_LIST),
         Region::StandbyLowPriority => list_command(ntapi::MEMORY_PURGE_LOW_PRIORITY_STANDBY_LIST),
@@ -232,6 +233,64 @@ fn run(region: Region) -> Result<(), String> {
 fn list_command(command: u32) -> ntapi::NtStatus {
     let mut command = command;
     ntapi::set(ntapi::SYSTEM_MEMORY_LIST_INFORMATION, &mut command)
+}
+
+/// Hariç tutulan süreçler dışındaki tüm süreçlerin working set'ini boşaltır.
+fn empty_working_sets_excluding(config: &Config) -> ntapi::NtStatus {
+    // Snapshot al
+    let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+    if snapshot == INVALID_HANDLE_VALUE {
+        return -1; // STATUS_UNSUCCESSFUL
+    }
+
+    let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
+    entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+
+    let mut first = true;
+    let mut any_success = false;
+
+    // SAFETY: entry ve snapshot geçerli.
+    unsafe {
+        while first || Process32NextW(snapshot, &mut entry) != 0 {
+            first = false;
+
+            // Süreç adını al (szExeFile: [u16; 260])
+            let name_end = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            let exe_name = String::from_utf16_lossy(&entry.szExeFile[..name_end]);
+
+            // Hariç tutulan listede mi?
+            if config.is_process_excluded(&exe_name) {
+                continue;
+            }
+
+            // Sistem sürecini atla (PID 0 ve 4)
+            if entry.th32ProcessID == 0 || entry.th32ProcessID == 4 {
+                continue;
+            }
+
+            // PROCESS_SET_QUOTA ve PROCESS_QUERY_LIMITED_INFORMATION ile aç
+            let handle = OpenProcess(
+                PROCESS_SET_QUOTA | PROCESS_QUERY_LIMITED_INFORMATION,
+                0,
+                entry.th32ProcessID,
+            );
+
+            if handle.is_null() {
+                continue;
+            }
+
+            // Working set'i boşalt
+            let status = ntapi::empty_single_working_set(handle as *mut std::ffi::c_void);
+            CloseHandle(handle);
+
+            if ntapi::nt_success(status) {
+                any_success = true;
+            }
+        }
+        CloseHandle(snapshot);
+    }
+
+    if any_success { 0 } else { -1 }
 }
 
 fn describe_status(status: ntapi::NtStatus) -> String {
