@@ -10,7 +10,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, WM_APP};
 
-use crate::sys::wide;
+use crate::sys::{self, wide};
 
 pub const DAEMON_CLASS: &str = "memrust.Daemon";
 
@@ -65,11 +65,13 @@ impl Samples {
 
     fn create_named(name: &str) -> Option<Samples> {
         let name = wide(name);
+        let sa_struct = sys::restricted_sa();
+        let sa_ptr = sa_struct.as_ref().map(|s| &s.sa as *const _).unwrap_or(std::ptr::null());
         // SAFETY: Sayfa dosyası destekli adlandırılmış eşleme; boyut sabit.
         let mapping = unsafe {
             CreateFileMappingW(
                 INVALID_HANDLE_VALUE,
-                std::ptr::null(),
+                sa_ptr,
                 PAGE_READWRITE,
                 0,
                 (Self::WORDS * 4) as u32,

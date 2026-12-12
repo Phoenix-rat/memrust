@@ -7,9 +7,39 @@ use std::sync::LazyLock;
 
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_NOT_ALL_ASSIGNED, GetLastError, HANDLE, LUID};
 use windows_sys::Win32::Security::{
-    AdjustTokenPrivileges, GetTokenInformation, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED,
-    TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TokenElevation,
+    AdjustTokenPrivileges, GetTokenInformation, InitializeSecurityDescriptor, LUID_AND_ATTRIBUTES,
+    LookupPrivilegeValueW, SetSecurityDescriptorDacl, SE_PRIVILEGE_ENABLED,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TokenElevation, SECURITY_ATTRIBUTES,
 };
+
+pub fn restricted_sa() -> Option<SecurityAttributes> {
+    let mut sd_buf = vec![0u8; 1024];
+    let sd_ptr = sd_buf.as_mut_ptr().cast::<c_void>();
+
+    // SAFETY: Tampon boyutu yeterli.
+    unsafe {
+        if InitializeSecurityDescriptor(sd_ptr, 1) == 0 {
+            return None;
+        }
+        if SetSecurityDescriptorDacl(sd_ptr, 1, std::ptr::null_mut(), 0) == 0 {
+            return None;
+        }
+    }
+    
+    Some(SecurityAttributes {
+        _buffer: sd_buf,
+        sa: SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: sd_ptr,
+            bInheritHandle: 0,
+        },
+    })
+}
+
+pub struct SecurityAttributes {
+    _buffer: Vec<u8>,
+    pub sa: SECURITY_ATTRIBUTES,
+}
 use windows_sys::Win32::System::SystemInformation::GetTickCount64;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 

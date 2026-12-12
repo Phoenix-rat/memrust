@@ -65,6 +65,9 @@ unsafe extern "system" {
 
 /// `NtSetSystemInformation`'ı tipli bir değerle çağırır.
 pub fn set<T>(class: u32, value: &mut T) -> NtStatus {
+    if std::mem::size_of::<T>() == 0 {
+        return -1; // STATUS_UNSUCCESSFUL
+    }
     // SAFETY: `value` çağrı süresince geçerli, uzunluk tipin boyutu.
     unsafe { NtSetSystemInformation(class, (value as *mut T).cast(), size_of::<T>() as u32) }
 }
@@ -76,10 +79,14 @@ pub fn set_empty(class: u32) -> NtStatus {
 }
 
 pub fn query<T: Default>(class: u32) -> Result<T, NtStatus> {
+    if std::mem::size_of::<T>() == 0 {
+        return Err(-1);
+    }
     let mut value = T::default();
+    let mut return_len = 0u32;
     // SAFETY: Tampon `T` boyutunda ve yazılabilir.
     let status = unsafe {
-        NtQuerySystemInformation(class, (&mut value as *mut T).cast(), size_of::<T>() as u32, std::ptr::null_mut())
+        NtQuerySystemInformation(class, (&mut value as *mut T).cast(), size_of::<T>() as u32, &mut return_len)
     };
     if nt_success(status) { Ok(value) } else { Err(status) }
 }
