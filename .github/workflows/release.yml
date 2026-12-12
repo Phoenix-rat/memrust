@@ -24,7 +24,7 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Yapı numarası: son `build-N` sürümünden bir fazlası. Elle yayımlanan sürümlerle çakışmaz.
       - name: Yapı numarası
