@@ -1,0 +1,99 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Bridge } from "bridge.slint";
+import { Island } from "widgets.slint";
+
+component HistoryItem inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> when;
+    in property <string> source;
+
+    border-radius: 8px;
+    background: touch.has-hover ? Theme.raised : transparent;
+
+    touch := TouchArea { }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 12px;
+
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 13px;
+                font-weight: 600;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.detail;
+                color: Theme.muted;
+                font-size: 11.5px;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            Text {
+                text: root.when;
+                color: Theme.muted;
+                font-size: 11.5px;
+                horizontal-alignment: right;
+            }
+
+            Text {
+                text: root.source;
+                color: Theme.faint;
+                font-size: 11.5px;
+                horizontal-alignment: right;
+            }
+        }
+    }
+}
+
+export component HistoryPage inherits VerticalLayout {
+    spacing: 12px;
+
+    Island {
+        Text {
+            text: Bridge.history-summary;
+            color: Theme.text;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+    }
+
+    Island {
+        inset: 6px;
+        vertical-stretch: 1;
+
+        if Bridge.history.length == 0: Rectangle {
+            vertical-stretch: 1;
+            Text {
+                text: @tr("No cleanups yet");
+                color: Theme.faint;
+                font-size: 13px;
+            }
+        }
+
+        if Bridge.history.length > 0: ListView {
+            vertical-stretch: 1;
+            for row in Bridge.history: HistoryItem {
+                title: row.title;
+                detail: row.detail;
+                when: row.when;
+                source: row.source;
+            }
+        }
+    }
+}

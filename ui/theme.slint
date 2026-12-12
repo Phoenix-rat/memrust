@@ -1,0 +1,38 @@
+// Tasarım dili: OLED siyah zemin, ton katmanlarıyla ayrılan ada paneller,
+// her rengin tek bir anlamı var. Gradyan, gölge, parlama yok.
+
+export global Theme {
+    // Yüzeyler
+    out property <color> bg: #000000;
+    out property <color> surface: #0c0c0e;
+    out property <color> raised: #17171a;
+    out property <color> hover: #1f1f23;
+    out property <color> pressed: #29292e;
+    out property <color> line: #1a1a1e;
+
+    // Metin
+    out property <color> text: #ededef;
+    out property <color> muted: #8d8d96;
+    out property <color> faint: #5f5f68;
+    out property <color> focus: #d4d4da;
+
+    // Bellek kategorileri (bileşim çubuğu, açıklama ve grafik aynı rengi kullanır)
+    out property <color> active: #8ab4f8;
+    out property <color> modified: #b9a6f0;
+    out property <color> standby: #79c7c5;
+    out property <color> free: #2c2c32;
+
+    // Durum
+    out property <color> ok: #8fd6a6;
+    out property <color> warn: #e8c170;
+    out property <color> danger: #ee8b82;
+
+    // Ölçü (4 px taban)
+    out property <length> r-control: 6px;
+    out property <length> r-card: 10px;
+    out property <length> pad: 16px;
+    out property <length> gap: 12px;
+
+    out property <string> font: "Segoe UI Variable Text";
+    out property <string> font-display: "Segoe UI Variable Display";
+}

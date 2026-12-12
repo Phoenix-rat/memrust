@@ -1,0 +1,98 @@
+// Rust ile arayüz arasındaki tek sözleşme. Rust değerleri yazar, arayüz geri çağırmaları tetikler.
+
+export struct Segment {
+    label: string,
+    value: string,
+    fraction: float,
+    tone: color,
+}
+
+export struct HistoryRow {
+    title: string,
+    detail: string,
+    when: string,
+    source: string,
+}
+
+export struct RegionRow {
+    bit: int,
+    name: string,
+    hint: string,
+    enabled: bool,
+    disruptive: bool,
+    supported: bool,
+}
+
+export global Bridge {
+    // Canlı bellek
+    in property <float> load;
+    in property <string> load-text: "–";
+    in property <string> used-text;
+    in property <string> total-text;
+    in property <[Segment]> segments;
+    // Çubuk için sıfır olmayan dilimler (boş dilim araya boşluk sokmasın)
+    in property <[Segment]> bar;
+    in property <string> spark-line;
+    in property <string> spark-fill;
+    // Grafiğin en/boy oranı: Path viewbox'ı en/boy oranını koruduğu için Rust eğriyi buna göre üretir.
+    in-out property <float> chart-aspect: 6;
+    in property <string> commit-text;
+    in property <string> commit-detail;
+    in property <int> warning-level: 75;
+    in property <int> danger-level: 90;
+
+    // Temizlik
+    in property <bool> elevated;
+    in property <bool> busy;
+    in property <int> profile;
+    in property <string> result-title;
+    in property <string> result-detail;
+    // 0 nötr (geçmişten), 1 yeni başarı, 2 hata
+    in property <int> result-tone;
+    in property <string> auto-summary;
+    in property <string> auto-detail;
+
+    // Geçmiş
+    in property <[HistoryRow]> history;
+    in property <string> history-summary;
+
+    // Ayarlar
+    in property <[RegionRow]> regions;
+    in property <bool> auto-enabled;
+    in property <bool> threshold-enabled;
+    in property <int> threshold: 90;
+    in property <bool> interval-enabled;
+    in property <int> interval: 30;
+    in property <bool> include-disruptive;
+    in property <bool> notify;
+    in property <bool> always-on-top;
+    in property <bool> auto-update;
+    // Geliştirme derlemesi (yapı 0) kendini güncellemez
+    in property <bool> updatable;
+    // Tepsi orta tıklaması: 0 temizle, 1 pencere, 2 hiçbir şey
+    in property <int> middle-click;
+    // 0 English, 1 Türkçe
+    in property <int> language;
+    in property <bool> startup;
+    in property <bool> startup-busy;
+    in property <string> startup-error;
+    in property <bool> hotkey-enabled;
+    in property <string> hotkey-text;
+    in property <string> hotkey-error;
+    in property <string> version;
+
+    callback clean();
+    callback request-elevation();
+    callback set-profile(int);
+    callback set-region(int, bool);
+    callback set-flag(string, bool);
+    callback set-number(string, int);
+    // metin, ctrl, alt, shift, win → kabul edildiyse true
+    callback hotkey-captured(string, bool, bool, bool, bool) -> bool;
+    callback open-data-folder();
+
+    // Yüzde yazımı dile göre: "62%" / "%62".
+    public pure function pct(value: int) -> string {
+        return self.language == 1 ? "%" + value : value + "%";
+    }
+}

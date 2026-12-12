@@ -1,0 +1,516 @@
+import { Theme } from "theme.slint";
+
+// Klavye odağı için tek dış halka. Fare tıklaması odak vermez; halka yalnız Tab ile görünür.
+// Boyutu kullanıldığı yerde verilir: bileşen içinden ebeveyne erişilemiyor.
+component FocusRing inherits Rectangle {
+    in property <bool> shown;
+    in property <length> radius;
+    x: -3px;
+    y: -3px;
+    border-radius: self.radius + 3px;
+    border-width: 2px;
+    border-color: Theme.focus;
+    visible: self.shown;
+}
+
+// Ayrık ada panel: ton farkı + ince sınır + boşluk.
+export component Island inherits Rectangle {
+    in property <length> inset: Theme.pad;
+    in property <length> gap: Theme.gap;
+    background: Theme.surface;
+    border-radius: Theme.r-card;
+    border-width: 1px;
+    border-color: Theme.line;
+
+    VerticalLayout {
+        padding: root.inset;
+        spacing: root.gap;
+        @children
+    }
+}
+
+export component SectionTitle inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    min-height: 36px;
+    min-width: label.preferred-width + 32px;
+    border-radius: Theme.r-control;
+    background: !root.enabled ? Theme.raised
+        : root.primary ? (touch.pressed ? #c9c9ce : touch.has-hover ? #ffffff : Theme.text)
+        : (touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : Theme.raised);
+    animate background { duration: 90ms; }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    label := Text {
+        text: root.text;
+        color: !root.enabled ? Theme.faint : root.primary ? #0a0a0b : Theme.text;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus;
+        radius: Theme.r-control;
+    }
+}
+
+// Metin görünümlü küçük eylem.
+export component LinkButton inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.text;
+    callback clicked;
+
+    min-width: label.preferred-width + 12px;
+    height: 24px;
+    border-radius: 4px;
+    background: touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    label := Text {
+        text: root.text;
+        color: root.tone;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus;
+        radius: 4px;
+    }
+}
+
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> selected;
+    in property <bool> enabled: true;
+    callback changed(int);
+
+    height: 32px;
+    border-radius: 8px;
+    background: Theme.raised;
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow && root.selected > 0) {
+                root.changed(root.selected - 1);
+                return accept;
+            }
+            if (event.text == Key.RightArrow && root.selected < root.options.length - 1) {
+                root.changed(root.selected + 1);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for option[index] in root.options: Rectangle {
+            horizontal-stretch: 1;
+            min-width: caption.preferred-width + 20px;
+            border-radius: Theme.r-control;
+            background: index == root.selected ? Theme.pressed : touch.has-hover && root.enabled ? Theme.hover : transparent;
+
+            caption := Text {
+                text: option;
+                color: index == root.selected ? Theme.text : root.enabled ? Theme.muted : Theme.faint;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: index == root.selected ? default : pointer;
+                clicked => {
+                    if (index != root.selected) {
+                        root.changed(index);
+                    }
+                }
+            }
+        }
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus;
+        radius: 8px;
+    }
+}
+
+export component Switch inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    width: 36px;
+    height: 20px;
+    border-radius: Theme.r-control;
+    background: root.checked ? Theme.text : touch.has-hover && root.enabled ? Theme.hover : Theme.raised;
+    border-width: root.checked ? 0 : 1px;
+    border-color: Theme.pressed;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: 120ms; }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        y: 3px;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: root.checked ? #0a0a0b : Theme.muted;
+        animate x { duration: 120ms; easing: ease-out; }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.toggled(!root.checked); }
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus;
+        radius: Theme.r-control;
+    }
+}
+
+export component Slider inherits Rectangle {
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> value;
+    in property <int> step: 1;
+    in property <bool> enabled: true;
+    in property <color> tone: Theme.text;
+    callback changed(int);
+
+    private property <float> ratio: (root.value - root.minimum) / max(1, root.maximum - root.minimum);
+
+    height: 20px;
+    opacity: root.enabled ? 1 : 0.4;
+
+    function pick(x: length) {
+        if (!root.enabled) {
+            return;
+        }
+        let span = root.maximum - root.minimum;
+        let raw = root.minimum + span * clamp((x - 7px) / max(1px, root.width - 14px), 0, 1);
+        let snapped = round(raw / root.step) * root.step;
+        let next = clamp(snapped, root.minimum, root.maximum);
+        if (next != root.value) {
+            root.changed(next);
+        }
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+                root.changed(max(root.minimum, root.value - root.step));
+                return accept;
+            }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+                root.changed(min(root.maximum, root.value + root.step));
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.raised;
+    }
+
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 7px + (parent.width - 14px) * root.ratio;
+        height: 4px;
+        border-radius: 2px;
+        background: root.tone;
+    }
+
+    Rectangle {
+        x: (parent.width - self.width) * root.ratio;
+        y: (parent.height - self.height) / 2;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        background: touch.pressed ? #ffffff : Theme.text;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.pick(self.mouse-x);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.pick(self.mouse-x);
+            }
+        }
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus;
+        radius: 6px;
+    }
+}
+
+export component Stepper inherits Rectangle {
+    in property <int> value;
+    in property <int> minimum: 0;
+    in property <int> maximum: 100;
+    in property <int> step: 1;
+    in property <string> suffix;
+    in property <bool> enabled: true;
+    callback changed(int);
+
+    height: 28px;
+    width: 120px;
+    border-radius: Theme.r-control;
+    background: Theme.raised;
+    opacity: root.enabled ? 1 : 0.4;
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow || event.text == Key.DownArrow) {
+                root.changed(max(root.minimum, root.value - root.step));
+                return accept;
+            }
+            if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
+                root.changed(min(root.maximum, root.value + root.step));
+                return accept;
+            }
+            reject
+        }
+    }
+
+    HorizontalLayout {
+        padding: 2px;
+        alignment: space-between;
+        for delta in [-1, 1]: Rectangle {
+            width: 24px;
+            border-radius: 4px;
+            background: touch.pressed ? Theme.pressed : touch.has-hover && root.enabled ? Theme.hover : transparent;
+
+            Text {
+                text: delta < 0 ? "−" : "+";
+                color: Theme.text;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => {
+                    root.changed(clamp(root.value + delta * root.step, root.minimum, root.maximum));
+                }
+            }
+        }
+    }
+
+    Text {
+        text: root.value + root.suffix;
+        color: Theme.text;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus;
+        radius: Theme.r-control;
+    }
+}
+
+// Başlık + kısa açıklama solda, kontrol sağda.
+export component SettingRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> enabled: true;
+    in property <color> marker: transparent;
+
+    spacing: 12px;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        horizontal-stretch: 1;
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+
+            Text {
+                text: root.title;
+                color: root.enabled ? Theme.text : Theme.faint;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+
+            if root.marker != transparent: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: root.marker;
+                }
+            }
+        }
+
+        if root.hint != "": Text {
+            text: root.hint;
+            color: Theme.faint;
+            font-size: 11.5px;
+            wrap: word-wrap;
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+export component HotkeyRecorder inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in-out property <bool> recording;
+    callback captured(string, bool, bool, bool, bool) -> bool;
+
+    height: 28px;
+    min-width: max(128px, label.preferred-width + 24px);
+    border-radius: Theme.r-control;
+    background: root.recording ? Theme.pressed : touch.has-hover && root.enabled ? Theme.hover : Theme.raised;
+    opacity: root.enabled ? 1 : 0.4;
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (!root.recording) {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.recording = true;
+                    return accept;
+                }
+                return reject;
+            }
+            if (event.text == Key.Escape) {
+                root.recording = false;
+                return accept;
+            }
+            if (root.captured(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift, event.modifiers.meta)) {
+                root.recording = false;
+            }
+            accept
+        }
+        changed has-focus => {
+            if (!self.has-focus) {
+                root.recording = false;
+            }
+        }
+    }
+
+    label := Text {
+        text: root.recording ? @tr("Press keys…") : root.text;
+        color: root.recording ? Theme.muted : Theme.text;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.recording = true;
+            focus.focus();
+        }
+    }
+
+    FocusRing {
+        width: root.width + 6px;
+        height: root.height + 6px;
+        shown: focus.has-focus && !root.recording;
+        radius: Theme.r-control;
+    }
+}

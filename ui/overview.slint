@@ -1,0 +1,324 @@
+import { Theme } from "theme.slint";
+import { Bridge } from "bridge.slint";
+import { Island, Button, Segmented } from "widgets.slint";
+
+component LegendItem inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <color> tone;
+
+    spacing: 3px;
+    horizontal-stretch: 1;
+
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: root.tone;
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: Theme.muted;
+            font-size: 11.5px;
+            overflow: elide;
+        }
+    }
+
+    Text {
+        text: root.value;
+        color: Theme.text;
+        font-size: 13px;
+        font-weight: 600;
+    }
+}
+
+component StatTile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> detail;
+    in property <bool> clickable;
+    callback clicked;
+
+    horizontal-stretch: 1;
+    background: root.clickable && touch.has-hover ? #111114 : Theme.surface;
+    border-radius: Theme.r-card;
+    border-width: 1px;
+    border-color: Theme.line;
+    animate background { duration: 90ms; }
+
+    touch := TouchArea {
+        enabled: root.clickable;
+        mouse-cursor: root.clickable ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 4px;
+
+        Text {
+            text: root.label;
+            color: Theme.muted;
+            font-size: 11.5px;
+        }
+
+        Text {
+            text: root.value;
+            color: Theme.text;
+            font-size: 15px;
+            font-weight: 600;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.detail;
+            color: Theme.faint;
+            font-size: 11.5px;
+            overflow: elide;
+        }
+    }
+}
+
+// Büyük yüzde, bileşim çubuğu ve son iki dakikanın eğrisi. Pencere büyüdükçe eğri uzar.
+component MemoryCard inherits Island {
+    private property <bool> show-threshold: Bridge.elevated && Bridge.auto-enabled && Bridge.threshold-enabled;
+    private property <color> tone: Bridge.load >= Bridge.danger-level ? Theme.danger
+        : Bridge.load >= Bridge.warning-level ? Theme.warn : Theme.text;
+
+    HorizontalLayout {
+        spacing: 12px;
+
+        // Türkçede yüzde işareti sayıdan önce gelir ("%62"), İngilizcede sonra ("62%").
+        HorizontalLayout {
+            spacing: 2px;
+            alignment: start;
+            horizontal-stretch: 1;
+
+            if Bridge.language == 1: VerticalLayout {
+                alignment: end;
+                padding-bottom: 9px;
+                Text {
+                    text: "%";
+                    color: root.tone;
+                    font-size: 22px;
+                    font-weight: 600;
+                    font-family: Theme.font-display;
+                }
+            }
+
+            Text {
+                text: Bridge.load-text;
+                color: root.tone;
+                font-size: 52px;
+                font-weight: 600;
+                font-family: Theme.font-display;
+                vertical-alignment: bottom;
+            }
+
+            if Bridge.language != 1: VerticalLayout {
+                alignment: end;
+                padding-bottom: 9px;
+                Text {
+                    text: "%";
+                    color: root.tone;
+                    font-size: 22px;
+                    font-weight: 600;
+                    font-family: Theme.font-display;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: end;
+            padding-bottom: 10px;
+            spacing: 2px;
+
+            Text {
+                text: @tr("{} in use", Bridge.used-text);
+                color: Theme.text;
+                font-size: 13px;
+                horizontal-alignment: right;
+            }
+
+            Text {
+                text: @tr("{} total", Bridge.total-text);
+                color: Theme.muted;
+                font-size: 12px;
+                horizontal-alignment: right;
+            }
+        }
+    }
+
+    // Bileşim çubuğu: kategoriler arasında 2 px boşluk.
+    Rectangle {
+        height: 10px;
+        border-radius: 4px;
+        clip: true;
+
+        HorizontalLayout {
+            spacing: 2px;
+            for segment in Bridge.bar: Rectangle {
+                horizontal-stretch: segment.fraction;
+                preferred-width: 0;
+                min-width: 0;
+                background: segment.tone;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 12px;
+        for segment in Bridge.segments: LegendItem {
+            label: segment.label;
+            value: segment.value;
+            tone: segment.tone;
+        }
+    }
+
+    VerticalLayout {
+        spacing: 6px;
+        vertical-stretch: 1;
+
+        HorizontalLayout {
+            Text {
+                text: @tr("Last 2 minutes");
+                color: Theme.faint;
+                font-size: 11.5px;
+                horizontal-stretch: 1;
+            }
+
+            if root.show-threshold: Text {
+                text: @tr("Auto threshold {}", Bridge.pct(Bridge.threshold));
+                color: Theme.warn.with-alpha(0.8);
+                font-size: 11.5px;
+            }
+        }
+
+        chart := Rectangle {
+            min-height: 56px;
+            preferred-height: 56px;
+            vertical-stretch: 1;
+            init => { Bridge.chart-aspect = self.width / max(1px, self.height); }
+            changed width => { Bridge.chart-aspect = self.width / max(1px, self.height); }
+            changed height => { Bridge.chart-aspect = self.width / max(1px, self.height); }
+
+            if root.show-threshold: Rectangle {
+                y: chart.height * (1 - Bridge.threshold / 100);
+                height: 1px;
+                background: Theme.warn.with-alpha(0.35);
+            }
+
+            Rectangle {
+                y: chart.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 100 * Bridge.chart-aspect;
+                viewbox-height: 100;
+                commands: Bridge.spark-fill;
+                fill: Theme.active.with-alpha(0.10);
+                stroke-width: 0;
+            }
+
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 100 * Bridge.chart-aspect;
+                viewbox-height: 100;
+                commands: Bridge.spark-line;
+                stroke: Theme.active;
+                stroke-width: 1.5px;
+            }
+        }
+    }
+}
+
+component CleanCard inherits Island {
+    HorizontalLayout {
+        spacing: 8px;
+
+        Button {
+            text: !Bridge.elevated ? @tr("Grant admin rights") : Bridge.busy ? @tr("Cleaning…") : @tr("Clean");
+            primary: true;
+            enabled: !Bridge.busy;
+            horizontal-stretch: 1;
+            clicked => {
+                if (Bridge.elevated) {
+                    Bridge.clean();
+                } else {
+                    Bridge.request-elevation();
+                }
+            }
+        }
+
+        Segmented {
+            width: 168px;
+            height: 36px;
+            options: [@tr("Standard"), @tr("Deep")];
+            selected: Bridge.profile;
+            changed(index) => { Bridge.set-profile(index); }
+        }
+    }
+
+    VerticalLayout {
+        spacing: 3px;
+
+        Text {
+            text: Bridge.elevated ? Bridge.result-title : @tr("Cleaning needs admin rights");
+            color: !Bridge.elevated ? Theme.warn
+                : Bridge.result-tone == 1 ? Theme.ok : Bridge.result-tone == 2 ? Theme.danger : Theme.text;
+            font-size: 13px;
+            font-weight: 600;
+            overflow: elide;
+        }
+
+        Text {
+            text: Bridge.elevated ? Bridge.result-detail : @tr("Emptying memory lists requires a kernel privilege");
+            color: Theme.muted;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+}
+
+export component Overview inherits VerticalLayout {
+    callback open-settings();
+
+    spacing: 12px;
+
+    MemoryCard {
+        vertical-stretch: 1;
+    }
+
+    CleanCard { }
+
+    HorizontalLayout {
+        spacing: 12px;
+
+        StatTile {
+            label: @tr("Virtual memory");
+            value: Bridge.commit-text;
+            detail: Bridge.commit-detail;
+        }
+
+        StatTile {
+            label: @tr("Auto clean");
+            value: Bridge.auto-summary;
+            detail: Bridge.auto-detail;
+            clickable: true;
+            clicked => { root.open-settings(); }
+        }
+    }
+}

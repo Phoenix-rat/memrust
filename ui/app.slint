@@ -1,0 +1,54 @@
+import { Theme } from "theme.slint";
+import { Bridge, Segment, HistoryRow, RegionRow } from "bridge.slint";
+import { Segmented } from "widgets.slint";
+import { Overview } from "overview.slint";
+import { HistoryPage } from "history.slint";
+import { SettingsPage } from "settings.slint";
+
+export { Theme, Bridge, Segment, HistoryRow, RegionRow }
+
+// Sabit boyutlu yardımcı pencere: tepsiden açılır, hep aynı yerde aynı biçimde durur.
+export component AppWindow inherits Window {
+    in-out property <int> page: 0;
+    // Açılışta içerik 220 ms'de belirir; kullanıcıyı bekletmez, sayfa geçişleri animasyonsuz.
+    private property <bool> entered;
+
+    title: "memrust";
+    icon: @image-url("assets/icon.png");
+    background: Theme.bg;
+    always-on-top: Bridge.always-on-top;
+    default-font-family: Theme.font;
+    default-font-size: 13px;
+    width: 420px;
+    height: 600px;
+
+    init => { root.entered = true; }
+
+    content := VerticalLayout {
+        padding: 16px;
+        padding-top: 12px;
+        spacing: 14px;
+        opacity: root.entered ? 1 : 0;
+        animate opacity { duration: 220ms; easing: ease-out; }
+
+        Segmented {
+            height: 34px;
+            options: [@tr("Overview"), @tr("History"), @tr("Settings")];
+            selected: root.page;
+            changed(index) => { root.page = index; }
+        }
+
+        if root.page == 0: Overview {
+            vertical-stretch: 1;
+            open-settings => { root.page = 2; }
+        }
+
+        if root.page == 1: HistoryPage {
+            vertical-stretch: 1;
+        }
+
+        if root.page == 2: SettingsPage {
+            vertical-stretch: 1;
+        }
+    }
+}

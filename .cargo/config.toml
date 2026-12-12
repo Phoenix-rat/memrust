@@ -1,0 +1,3 @@
+[target.x86_64-pc-windows-msvc]
+# C çalışma zamanını statik bağla: hedef makinede VC++ Redistributable aranmaz.
+rustflags = ["-C", "target-feature=+crt-static"]

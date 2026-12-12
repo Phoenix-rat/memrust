@@ -1,0 +1,4 @@
+[toolchain]
+# MSVC hedefi: tek dosya exe, MinGW çalışma zamanı DLL'i gerektirmez.
+channel = "stable-x86_64-pc-windows-msvc"
+components = ["clippy", "rustfmt"]

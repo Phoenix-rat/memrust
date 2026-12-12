@@ -1,0 +1,248 @@
+#![cfg_attr(not(test), windows_subsystem = "windows")]
+
+//! memrust — Windows için ölçülü bellek temizleyici.
+//!
+//! Tek exe, üç kip:
+//! - varsayılan / `--tray`: tepsi süreci (simge, otomatik temizlik, kısayol)
+//! - `--window`: arayüz süreci; kapatılınca tüm belleğini iade eder
+//! - `--clean[=standard|full|0xMASK]`: tek seferlik temizlik (memreduct'ın `-clean[:full]` biçimi de geçerli)
+
+mod autoclean;
+mod config;
+mod daemon;
+mod format;
+mod history;
+mod i18n;
+mod ipc;
+mod launch;
+mod memory;
+mod sys;
+mod ui;
+mod update;
+
+use std::process::ExitCode;
+use std::time::Duration;
+
+use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
+use crate::history::Entry;
+use crate::memory::{CleanError, Mask, Source};
+
+#[derive(Debug, PartialEq, Eq)]
+enum Mode {
+    Daemon { tray: bool, replace: bool, updated: bool },
+    Window,
+    Clean(Mask),
+    Help,
+}
+
+const USAGE: &str = "memrust — memory cleaner for Windows
+
+Usage:
+  memrust.exe                 Start the tray icon and open the window
+  memrust.exe --tray          Tray icon only (for sign-in)
+  memrust.exe --clean         Clean the standard regions and exit
+  memrust.exe --clean=full    Clean every region (standby list included)
+  memrust.exe --clean=0x3F    Clean by hexadecimal region mask
+
+Exit codes: 0 success, 2 not elevated, 3 another cleanup running, 4 no regions, 64 bad argument";
+
+fn parse(args: impl IntoIterator<Item = String>) -> Result<Mode, String> {
+    let (mut tray, mut replace, mut updated, mut window, mut clean, mut help) =
+        (false, false, false, false, None, false);
+    for arg in args {
+        let lower = arg.to_ascii_lowercase();
+        let clean_value = lower
+            .strip_prefix("--clean")
+            .or_else(|| lower.strip_prefix("-clean"))
+            .or_else(|| lower.strip_prefix("/clean"));
+        match (lower.as_str(), clean_value) {
+            (_, Some(rest)) => {
+                let value = rest.strip_prefix(['=', ':']).unwrap_or(rest);
+                if !rest.is_empty() && !rest.starts_with(['=', ':']) {
+                    return Err(format!("Unknown argument: {arg}"));
+                }
+                clean = Some(Mask::parse(value).ok_or_else(|| format!("Invalid region mask: {value}"))?);
+            }
+            ("--tray" | "-minimized" | "/minimized", _) => tray = true,
+            ("--replace", _) => replace = true,
+            ("--updated", _) => updated = true,
+            ("--window", _) => window = true,
+            ("--help" | "-h" | "/?" | "-help", _) => help = true,
+            _ => return Err(format!("Unknown argument: {arg}")),
+        }
+    }
+    Ok(match (help, clean, window) {
+        (true, _, _) => Mode::Help,
+        (_, Some(mask), _) => Mode::Clean(mask),
+        (_, None, true) => Mode::Window,
+        _ => Mode::Daemon { tray, replace, updated },
+    })
+}
+
+fn main() -> ExitCode {
+    // Komut satırı çıktısı ve bildirimler ayarlardaki dili izler.
+    config::Config::load_applying_language();
+    let mode = match parse(std::env::args().skip(1)) {
+        Ok(mode) => mode,
+        Err(message) => {
+            attach_console();
+            eprintln!("\n{message}\n\n{USAGE}");
+            return ExitCode::from(64);
+        }
+    };
+    match mode {
+        Mode::Help => {
+            attach_console();
+            println!("\n{USAGE}");
+            ExitCode::SUCCESS
+        }
+        Mode::Clean(mask) => ExitCode::from(clean_once(mask)),
+        Mode::Window => match ui::run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
+        Mode::Daemon { tray, replace, updated } => {
+            start_daemon(!tray, replace, updated);
+            ExitCode::SUCCESS
+        }
+    }
+}
+
+/// GUI alt sistemindeki exe'nin komut satırından çağrıldığında çıktı verebilmesi için.
+fn attach_console() {
+    // SAFETY: Ebeveyn konsolu yoksa çağrı yalnız başarısız olur.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
+fn start_daemon(show_window: bool, replace: bool, updated: bool) {
+    if !replace {
+        if ipc::daemon_window().is_some() {
+            if show_window {
+                show_existing();
+            }
+            return;
+        }
+        if !sys::is_elevated() {
+            // Önce zamanlanmış görev: UAC sormadan yükseltilmiş başlatır.
+            if launch::task_exists() && launch::run_task() && wait_for_daemon() {
+                if show_window {
+                    show_existing();
+                }
+                return;
+            }
+            let args = if show_window { "--replace" } else { "--replace --tray" };
+            if launch::relaunch_elevated(args, false).is_some() {
+                return;
+            }
+            // UAC reddedildi: izleme kipinde devam (temizlik kapalı, menüde yükseltme seçeneği var).
+        }
+    }
+    if !daemon::run(show_window, replace, updated) && show_window {
+        show_existing();
+    }
+}
+
+fn show_existing() {
+    // SAFETY: Ön plana geçme hakkını tepsi sürecine devreder.
+    unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+    ipc::post(ipc::MSG_SHOW);
+}
+
+fn wait_for_daemon() -> bool {
+    for _ in 0..50 {
+        if ipc::daemon_window().is_some() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    false
+}
+
+fn clean_once(mask: Mask) -> u8 {
+    attach_console();
+    if !sys::is_elevated() {
+        let Some(code) = launch::relaunch_elevated(&format!("--clean=0x{:x}", mask.0), true) else {
+            eprintln!("\nAdministrator approval was not given.");
+            return 2;
+        };
+        // Yükseltilmiş süreç sonucu geçmişe yazdı; buradan okuyup bu konsola basıyoruz.
+        if code == 0
+            && let Some(entry) = history::load().first()
+        {
+            println!("\n{}\n{}", entry.title(), entry.detail());
+        }
+        return u8::try_from(code).unwrap_or(1);
+    }
+    match memory::clean(mask, Source::Cli) {
+        Ok(report) => {
+            let entry = Entry::from(&report);
+            let _ = history::append(&entry);
+            ipc::post(ipc::MSG_CLEANED);
+            println!("\n{}\n{}", entry.title(), entry.detail());
+            for step in &report.steps {
+                let status = step.error.as_deref().unwrap_or("ok");
+                println!(
+                    "  {:<28} {:>9}  {:>7}  {status}",
+                    step.region.name(),
+                    signed_bytes(step.gained),
+                    format::duration_ms(step.millis)
+                );
+            }
+            0
+        }
+        Err(error) => {
+            eprintln!("\n{error}");
+            match error {
+                CleanError::NotElevated => 2,
+                CleanError::Busy => 3,
+                CleanError::Empty => 4,
+            }
+        }
+    }
+}
+
+fn signed_bytes(value: i64) -> String {
+    let sign = if value < 0 { "−" } else { "+" };
+    format!("{sign}{}", format::bytes(value.unsigned_abs()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(args: &[&str]) -> Result<Mode, String> {
+        parse(args.iter().map(|s| s.to_string()))
+    }
+
+    #[test]
+    fn default_is_daemon_with_window() {
+        assert_eq!(p(&[]), Ok(Mode::Daemon { tray: false, replace: false, updated: false }));
+        assert_eq!(
+            p(&["--tray", "--replace", "--updated"]),
+            Ok(Mode::Daemon { tray: true, replace: true, updated: true })
+        );
+    }
+
+    #[test]
+    fn clean_accepts_modern_and_memreduct_forms() {
+        assert_eq!(p(&["--clean"]), Ok(Mode::Clean(Mask::STANDARD)));
+        assert_eq!(p(&["--clean=full"]), Ok(Mode::Clean(Mask::ALL)));
+        assert_eq!(p(&["-clean:full"]), Ok(Mode::Clean(Mask::ALL)));
+        assert_eq!(p(&["/CLEAN"]), Ok(Mode::Clean(Mask::STANDARD)));
+        assert_eq!(p(&["--clean=0x08"]), Ok(Mode::Clean(Mask(0x08))));
+    }
+
+    #[test]
+    fn rejects_unknown_and_malformed() {
+        assert!(p(&["--cleanup"]).is_err());
+        assert!(p(&["--clean=hepsi"]).is_err());
+        assert!(p(&["--bogus"]).is_err());
+    }
+
+    #[test]
+    fn help_wins_over_other_modes() {
+        assert_eq!(p(&["--clean", "--help"]), Ok(Mode::Help));
+    }
+}

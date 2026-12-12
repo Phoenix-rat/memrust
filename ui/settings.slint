@@ -1,0 +1,298 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Bridge } from "bridge.slint";
+import { Island, SectionTitle, SettingRow, Switch, Slider, Stepper, HotkeyRecorder, LinkButton, Segmented } from "widgets.slint";
+
+component LevelRow inherits SettingRow {
+    in property <int> level;
+    in property <int> low;
+    in property <int> high;
+    in property <color> tone;
+    callback picked(int);
+
+    HorizontalLayout {
+        spacing: 10px;
+
+        Slider {
+            width: 132px;
+            minimum: root.low;
+            maximum: root.high;
+            value: root.level;
+            tone: root.tone;
+            enabled: root.enabled;
+            changed(value) => { root.picked(value); }
+        }
+
+        Text {
+            width: 36px;
+            text: Bridge.pct(root.level);
+            color: root.enabled ? Theme.text : Theme.faint;
+            font-size: 12px;
+            font-weight: 600;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component SettingsPage inherits ScrollView {
+    VerticalLayout {
+        spacing: 12px;
+        padding-right: 2px;
+        padding-bottom: 4px;
+
+        Island {
+            SectionTitle { text: @tr("Standard clean regions"); }
+
+            for region in Bridge.regions: SettingRow {
+                title: region.name;
+                hint: region.supported ? region.hint : @tr("Not available on this Windows version");
+                enabled: region.supported;
+                marker: region.disruptive ? Theme.warn : transparent;
+
+                Switch {
+                    checked: region.enabled;
+                    enabled: region.supported;
+                    toggled(on) => { Bridge.set-region(region.bit, on); }
+                }
+            }
+
+            Text {
+                text: @tr("Deep clean covers every region. Amber-marked ones may cause a brief stutter.");
+                color: Theme.faint;
+                font-size: 11.5px;
+                wrap: word-wrap;
+            }
+        }
+
+        Island {
+            SectionTitle { text: @tr("Auto clean"); }
+
+            SettingRow {
+                title: @tr("Auto clean");
+                hint: Bridge.elevated ? @tr("Cleans the standard regions when a rule matches") : @tr("Runs with administrator rights");
+
+                Switch {
+                    checked: Bridge.auto-enabled;
+                    toggled(on) => { Bridge.set-flag("auto", on); }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Usage threshold");
+                hint: @tr("When memory reaches this level; at most every two minutes");
+                enabled: Bridge.auto-enabled;
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    Slider {
+                        width: 108px;
+                        minimum: 50;
+                        maximum: 98;
+                        value: Bridge.threshold;
+                        enabled: Bridge.auto-enabled && Bridge.threshold-enabled;
+                        tone: Theme.warn;
+                        changed(value) => { Bridge.set-number("threshold", value); }
+                    }
+
+                    Text {
+                        width: 32px;
+                        text: Bridge.pct(Bridge.threshold);
+                        color: Bridge.auto-enabled && Bridge.threshold-enabled ? Theme.text : Theme.faint;
+                        font-size: 12px;
+                        font-weight: 600;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+
+                    Switch {
+                        checked: Bridge.threshold-enabled;
+                        enabled: Bridge.auto-enabled;
+                        toggled(on) => { Bridge.set-flag("threshold", on); }
+                    }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Fixed interval");
+                hint: @tr("On a schedule, regardless of usage");
+                enabled: Bridge.auto-enabled;
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    Stepper {
+                        value: Bridge.interval;
+                        minimum: 5;
+                        maximum: 240;
+                        step: 5;
+                        suffix: @tr(" min");
+                        enabled: Bridge.auto-enabled && Bridge.interval-enabled;
+                        changed(value) => { Bridge.set-number("interval", value); }
+                    }
+
+                    Switch {
+                        checked: Bridge.interval-enabled;
+                        enabled: Bridge.auto-enabled;
+                        toggled(on) => { Bridge.set-flag("interval", on); }
+                    }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Include the standby list");
+                hint: @tr("Auto clean also empties the amber regions");
+                enabled: Bridge.auto-enabled;
+                marker: Theme.warn;
+
+                Switch {
+                    checked: Bridge.include-disruptive;
+                    enabled: Bridge.auto-enabled;
+                    toggled(on) => { Bridge.set-flag("disruptive", on); }
+                }
+            }
+        }
+
+        Island {
+            SectionTitle { text: @tr("General"); }
+
+            SettingRow {
+                title: @tr("Language");
+                hint: @tr("Interface and notification language");
+
+                Segmented {
+                    width: 168px;
+                    height: 28px;
+                    options: ["English", "Türkçe"];
+                    selected: Bridge.language;
+                    changed(index) => { Bridge.set-number("language", index); }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Start at sign-in");
+                hint: Bridge.startup-error != "" ? Bridge.startup-error
+                    : Bridge.elevated ? @tr("With admin rights, no UAC prompt") : @tr("Admin rights needed to change this");
+
+                Switch {
+                    checked: Bridge.startup;
+                    enabled: Bridge.elevated && !Bridge.startup-busy;
+                    toggled(on) => { Bridge.set-flag("startup", on); }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Cleanup notifications");
+                hint: @tr("Shows the result as a silent notification");
+
+                Switch {
+                    checked: Bridge.notify;
+                    toggled(on) => { Bridge.set-flag("notify", on); }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Always on top");
+                hint: @tr("Keeps the window above other apps");
+
+                Switch {
+                    checked: Bridge.always-on-top;
+                    toggled(on) => { Bridge.set-flag("on-top", on); }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Automatic updates");
+                hint: Bridge.updatable ? @tr("New releases install in the background") : @tr("Development build; updates are off");
+                enabled: Bridge.updatable;
+
+                Switch {
+                    checked: Bridge.auto-update && Bridge.updatable;
+                    enabled: Bridge.updatable;
+                    toggled(on) => { Bridge.set-flag("auto-update", on); }
+                }
+            }
+
+            SettingRow {
+                title: @tr("Hotkey");
+                hint: Bridge.hotkey-error != "" ? Bridge.hotkey-error : @tr("Click, then press the keys to change it");
+
+                HorizontalLayout {
+                    spacing: 10px;
+
+                    HotkeyRecorder {
+                        text: Bridge.hotkey-text;
+                        enabled: Bridge.hotkey-enabled;
+                        captured(text, ctrl, alt, shift, meta) => {
+                            Bridge.hotkey-captured(text, ctrl, alt, shift, meta)
+                        }
+                    }
+
+                    Switch {
+                        checked: Bridge.hotkey-enabled;
+                        toggled(on) => { Bridge.set-flag("hotkey", on); }
+                    }
+                }
+            }
+        }
+
+        Island {
+            SectionTitle { text: @tr("Tray icon"); }
+
+            LevelRow {
+                title: @tr("Warning color");
+                hint: @tr("The number turns amber");
+                level: Bridge.warning-level;
+                low: 50;
+                high: Bridge.danger-level - 1;
+                tone: Theme.warn;
+                picked(value) => { Bridge.set-number("warning", value); }
+            }
+
+            LevelRow {
+                title: @tr("Critical color");
+                hint: @tr("The icon switches to a coral tile");
+                level: Bridge.danger-level;
+                low: Bridge.warning-level + 1;
+                high: 99;
+                tone: Theme.danger;
+                picked(value) => { Bridge.set-number("danger", value); }
+            }
+
+            SettingRow {
+                title: @tr("Middle click");
+                hint: @tr("When you click the icon with the wheel");
+
+                Segmented {
+                    width: 196px;
+                    height: 28px;
+                    options: [@tr("Clean"), @tr("Window"), @tr("Nothing")];
+                    selected: Bridge.middle-click;
+                    changed(index) => { Bridge.set-number("middle-click", index); }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 4px;
+            spacing: 8px;
+
+            Text {
+                text: "memrust " + Bridge.version + " · " + @tr("Built with Slint · inspired by Mem Reduct");
+                color: Theme.faint;
+                font-size: 11.5px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+
+            LinkButton {
+                text: @tr("Data folder");
+                tone: Theme.muted;
+                clicked => { Bridge.open-data-folder(); }
+            }
+        }
+    }
+}

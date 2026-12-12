@@ -1,0 +1,173 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: tr\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid " min"
+msgstr " dk"
+
+msgid "Admin rights needed to change this"
+msgstr "Değiştirmek için yönetici yetkisi gerekli"
+
+msgid "Always on top"
+msgstr "Her zaman üstte"
+
+msgid "Auto clean"
+msgstr "Otomatik temizlik"
+
+msgid "Auto clean also empties the amber regions"
+msgstr "Otomatikte sarı bölgeleri de boşaltır"
+
+msgid "Auto threshold {}"
+msgstr "Otomatik eşik {}"
+
+msgid "Automatic updates"
+msgstr "Otomatik güncelleme"
+
+msgid "Built with Slint · inspired by Mem Reduct"
+msgstr "Slint ile yapıldı · Mem Reduct'tan esinlenildi"
+
+msgid "Clean"
+msgstr "Temizle"
+
+msgid "Cleaning needs admin rights"
+msgstr "Temizlik yönetici yetkisi ister"
+
+msgid "Cleaning…"
+msgstr "Temizleniyor…"
+
+msgid "Cleans the standard regions when a rule matches"
+msgstr "Kurallardan biri tutunca standart bölgeleri temizler"
+
+msgid "Cleanup notifications"
+msgstr "Temizlik bildirimi"
+
+msgid "Click, then press the keys to change it"
+msgstr "Değiştirmek için tıklayıp tuşlara basın"
+
+msgid "Critical color"
+msgstr "Kritik rengi"
+
+msgid "Data folder"
+msgstr "Veri klasörü"
+
+msgid "Deep"
+msgstr "Derin"
+
+msgid "Deep clean covers every region. Amber-marked ones may cause a brief stutter."
+msgstr "Derin temizlik her bölgeyi kapsar. Sarı işaretliler kısa süreli takılma yaratabilir."
+
+msgid "Development build; updates are off"
+msgstr "Geliştirme derlemesi; güncelleme kapalı"
+
+msgid "Emptying memory lists requires a kernel privilege"
+msgstr "Bellek listelerini boşaltmak çekirdek ayrıcalığı gerektirir"
+
+msgid "Fixed interval"
+msgstr "Düzenli aralık"
+
+msgid "General"
+msgstr "Genel"
+
+msgid "Grant admin rights"
+msgstr "Yönetici yetkisi ver"
+
+msgid "History"
+msgstr "Geçmiş"
+
+msgid "Hotkey"
+msgstr "Kısayol"
+
+msgid "Include the standby list"
+msgstr "Bekleme listesini de temizle"
+
+msgid "Interface and notification language"
+msgstr "Arayüz ve bildirim dili"
+
+msgid "Keeps the window above other apps"
+msgstr "Pencere diğer uygulamaların önünde kalır"
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Last 2 minutes"
+msgstr "Son 2 dakika"
+
+msgid "Middle click"
+msgstr "Orta tıklama"
+
+msgid "New releases install in the background"
+msgstr "Yeni sürüm yayımlanınca arka planda kurulur"
+
+msgid "No cleanups yet"
+msgstr "Henüz temizlik yok"
+
+msgid "Not available on this Windows version"
+msgstr "Bu Windows sürümünde yok"
+
+msgid "Nothing"
+msgstr "Hiçbiri"
+
+msgid "On a schedule, regardless of usage"
+msgstr "Kullanımdan bağımsız, belirli aralıkla"
+
+msgid "Overview"
+msgstr "Genel"
+
+msgid "Press keys…"
+msgstr "Tuşlara basın…"
+
+msgid "Runs with administrator rights"
+msgstr "Yönetici yetkisiyle çalışır"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Shows the result as a silent notification"
+msgstr "Sonucu sessiz sistem bildirimiyle gösterir"
+
+msgid "Standard"
+msgstr "Standart"
+
+msgid "Standard clean regions"
+msgstr "Standart temizlik bölgeleri"
+
+msgid "Start at sign-in"
+msgstr "Oturum açılınca başlat"
+
+msgid "The icon switches to a coral tile"
+msgstr "Simge mercan zemine geçer"
+
+msgid "The number turns amber"
+msgstr "Rakam kehribar olur"
+
+msgid "Tray icon"
+msgstr "Tepsi simgesi"
+
+msgid "Usage threshold"
+msgstr "Kullanım eşiği"
+
+msgid "Virtual memory"
+msgstr "Sanal bellek"
+
+msgid "Warning color"
+msgstr "Uyarı rengi"
+
+msgid "When memory reaches this level; at most every two minutes"
+msgstr "Bellek bu orana ulaşınca; iki dakikada bir en fazla"
+
+msgid "When you click the icon with the wheel"
+msgstr "Simgeye tekerlekle tıklayınca"
+
+msgid "Window"
+msgstr "Pencere"
+
+msgid "With admin rights, no UAC prompt"
+msgstr "Yönetici yetkisiyle, UAC sormadan"
+
+msgid "{} in use"
+msgstr "{} kullanımda"
+
+msgid "{} total"
+msgstr "{} toplam"
