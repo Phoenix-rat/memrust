@@ -69,14 +69,7 @@ impl Samples {
         let sa_ptr = sa_struct.as_ref().map(|s| &s.sa as *const _).unwrap_or(std::ptr::null());
         // SAFETY: Sayfa dosyası destekli adlandırılmış eşleme; boyut sabit.
         let mapping = unsafe {
-            CreateFileMappingW(
-                INVALID_HANDLE_VALUE,
-                sa_ptr,
-                PAGE_READWRITE,
-                0,
-                (Self::WORDS * 4) as u32,
-                name.as_ptr(),
-            )
+            CreateFileMappingW(INVALID_HANDLE_VALUE, sa_ptr, PAGE_READWRITE, 0, (Self::WORDS * 4) as u32, name.as_ptr())
         };
         Self::map(mapping, FILE_MAP_READ | FILE_MAP_WRITE)
     }

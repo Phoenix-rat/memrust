@@ -8,8 +8,8 @@ use std::sync::LazyLock;
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_NOT_ALL_ASSIGNED, GetLastError, HANDLE, LUID};
 use windows_sys::Win32::Security::{
     AdjustTokenPrivileges, GetTokenInformation, InitializeSecurityDescriptor, LUID_AND_ATTRIBUTES,
-    LookupPrivilegeValueW, SetSecurityDescriptorDacl, SE_PRIVILEGE_ENABLED,
-    TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TokenElevation, SECURITY_ATTRIBUTES,
+    LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, SECURITY_ATTRIBUTES, SetSecurityDescriptorDacl,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES, TOKEN_QUERY, TokenElevation,
 };
 
 pub fn restricted_sa() -> Option<SecurityAttributes> {
@@ -25,7 +25,7 @@ pub fn restricted_sa() -> Option<SecurityAttributes> {
             return None;
         }
     }
-    
+
     Some(SecurityAttributes {
         _buffer: sd_buf,
         sa: SECURITY_ATTRIBUTES {
